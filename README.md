@@ -11,6 +11,7 @@ Fixes common bugs when running Generic System Images (GSI / Phh Treble / Lineage
   - Fixes incoming calls not ringing or reaching the phone.
   - Fixes calls getting stuck on a bugged "connecting" state when the other party hangs up.
   - Restores VoLTE / VoWiFi toggles in Settings and status bar indicators.
+  - **Runtime recovery watchdog**: restarts `ims_bridged` and `com.spreadtrum.ims` if they die or lose IMS registration, so calls recover without a reboot. See [`docs/ims-runtime-watchdog.md`](docs/ims-runtime-watchdog.md).
 - **☀️ Brightness & Backlight**:
   - Fixes the brightness slider dead zone (where brightness wouldn't dim below 50–60%). Gives smooth, linear 0%–100% control across the entire physical 12-bit backlight range (`1..4095`).
   - Fixes Auto-Brightness (adaptive brightness) failing or crushing down to pitch black indoors.
@@ -30,7 +31,7 @@ We dumped the stock Realme Note 50 Android 15 firmware (`super` partition) and a
 **The Solution:**
 - `treble-overlay-carrierconfig.apk`: Overlays carrier configs to force VoLTE/VoWiFi availability.
 - `treble-overlay-realme-rmx3834.apk`: Standardizes backlight arrays, light sensor, and 90Hz display profiles for AOSP.
-- **KernelSU / Magisk Module**: Injects early linear brightness properties at boot (`post-fs-data.sh`) and cleanly mounts overlays and the Unisoc IMS bridge via tmpfs.
+- **KernelSU / Magisk Module**: Injects early linear brightness properties at boot (`post-fs-data.sh`), cleanly mounts overlays plus `apns-conf.xml` via tmpfs, and runs a runtime IMS watchdog (`service.sh`) that keeps the Unisoc IMS app and bridge alive.
 
 ---
 
@@ -39,6 +40,8 @@ We dumped the stock Realme Note 50 Android 15 firmware (`super` partition) and a
 - **Root Required**: Requires KernelSU, Magisk, or APatch to mount the IMS bridge and bypass kernel f2fs overlay restrictions.
 - **Carrier Provisioning**: VoWiFi availability still depends on whether your mobile carrier allows Wi-Fi Calling on your specific SIM / APN profile.
 - **SELinux**: If running Enforcing mode on a custom GKI kernel, make sure your kernel allows `sepolicy.rule` loading (already bundled in the module).
+- **IMS app identity**: the bundled `com.spreadtrum.ims` is an Android 14 build without `sharedUserId`, so it runs as `priv_app` instead of `android.uid.phone`. The watchdog recovers crashes, but the clean fix is a device-tree build that signs the IMS APK with the platform key. See [`docs/ims-runtime-watchdog.md`](docs/ims-runtime-watchdog.md).
+- **Android 16 GSIs**: the bundled IMS APK targets Android 14. A matching vendor APK is needed for Android 16; the watchdog still recovers the runtime, but it cannot add missing APIs.
 
 ---
 
@@ -68,7 +71,18 @@ adb shell su -c "dumpsys overlay | grep -E 'realme\.rmx3834|carrierconfig'"
 adb shell su -c "dumpsys display | grep mBrightnessReason"
 # Output:
 # mBrightnessReason=automatic (when adaptive brightness is on) or manual
+
+# Runtime IMS watchdog
+adb shell su -c "cat /data/local/tmp/imsfix.log"
+adb shell su -c "pidof ims_bridged"
+adb shell su -c "dumpsys telephony.registry | grep -i mImsRegistered"
 ```
+
+The watchdog log should show `watchdog started (interval=30s)` and then
+`IMS registered`, or one of the recovery lines (`starting ims_bridged`,
+`restarting com.spreadtrum.ims`, `radio reset via airplane mode`). See
+[`docs/ims-runtime-watchdog.md`](docs/ims-runtime-watchdog.md) for the self-test
+and the tuning properties.
 
 ---
 
