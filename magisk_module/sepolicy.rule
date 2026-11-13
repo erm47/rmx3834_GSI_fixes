@@ -12,6 +12,17 @@ allow priv_app default_android_service service_manager find
 allow priv_app hal_telephony_default binder { call transfer }
 allow hal_telephony_default priv_app binder { call transfer }
 
-# Allow IMS priv-app to set system properties without denial spin-loops
+# Allow IMS priv-app to set system properties without denial spin-loops.
+# `property_socket` write + `init` connectto let the client reach the property
+# service; the `set` rules below are what the service checks for the actual
+# property types the IMS app writes at call setup. Without them the app can
+# connect to the socket but still gets `avc: denied { set } for property=...`.
 allow priv_app property_socket sock_file write
 allow priv_app init unix_stream_socket connectto
+allow priv_app vendor_default_prop:property set
+allow priv_app radio_prop:property set
+allow priv_app system_prop:property set
+
+# If logcat still shows `avc: denied { set } for property=...`, copy the
+# `tcontext=u:object_r:<type>:s0` from the denial and add:
+#   allow priv_app <type>:property set;

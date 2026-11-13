@@ -1,3 +1,7 @@
+# Kept for reference and for builds that can mount /system_ext/etc/init before
+# init parses rc files. On a Magisk/KernelSU/APatch module the tmpfs overlay is
+# mounted at post-fs-data, which is too late for init to create this service.
+# service.sh supervises ims_bridged instead (restarts it if it dies).
 service ims_bridged /system_ext/bin/ims_bridged
     class main
     user root
