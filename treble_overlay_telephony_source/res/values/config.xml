@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 17 TeleService IMS selection. Only MMTEL is declared: the
+         bundled com.spreadtrum.ims APK does not advertise RCS. -->
+    <string name="config_ims_mmtel_package">com.spreadtrum.ims</string>
+</resources>

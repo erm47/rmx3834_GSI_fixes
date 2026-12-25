@@ -16,6 +16,14 @@ setprop persist.sys.phh.linear_brightness true
 setprop persist.sys.qcom-brightness 4095
 chmod 0666 /sys/class/backlight/sprd_backlight/brightness 2>/dev/null
 
+# Early IMS gating properties: the bundled com.spreadtrum.ims app refuses to
+# bind/operate unless these are set. service.sh runs only after boot_completed
+# (and after reading the SIM), which raced the framework's early IMS bind; set
+# them here so they are present before PackageManager scans the app at boot.
+setprop persist.vendor.sys.volte.enable true
+setprop persist.vendor.sys.single.imsstack true
+setprop persist.dbg.wfc_avail_ovr 1
+
 mkdir -p $T/up/priv-app $T/up/bin $T/up/lib64 $T/up/perm $T/up/overlay $T/up/product_etc \
          $T/wk/priv-app $T/wk/bin $T/wk/lib64 $T/wk/perm $T/wk/overlay $T/wk/product_etc
 
@@ -25,7 +33,8 @@ cp -a $SRC/lib64/libimsbrd.so    $T/up/lib64/
 cp -a $SRC/lib64/libn3am_jni.so  $T/up/lib64/
 cp -a $SRC/etc/permissions/com.spreadtrum.ims.xml $T/up/perm/
 
-# Product overlays (auto-brightness, backlight curve, and carrierconfig)
+# Product overlays (auto-brightness, backlight curve, carrierconfig, and the
+# static TeleService IMS selection overlay)
 if [ -d $MODDIR/system/product/overlay ]; then
     cp -a $MODDIR/system/product/overlay/* $T/up/overlay/
 fi

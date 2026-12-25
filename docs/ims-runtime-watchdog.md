@@ -29,10 +29,61 @@ After that the script exited. There was no supervisor for either process, and
 | `system/system_ext/etc/init/ims_bridged.rc` shipped but never mounted | init never creates/restarts the service |
 | `system/product/etc/apns-conf.xml` shipped but never mounted | the IMS APN fix was inert |
 | `sepolicy.rule` allowed the property socket but not `set` on property types | `avc: denied { set } for property=...` can still crash the IMS app |
-| Bundled IMS APK is Android 14 and has no `sharedUserId` | it runs as `priv_app`, not `android.uid.phone`, so some framework UID checks fail |
+| Bundled IMS APK is Android 14 and has no `sharedUserId` | it runs as `priv_app` (A16) / `priv_app_36` (A17), not `android.uid.phone`, so some framework UID checks fail |
 
 The reboot worked because it re-ran the whole modem + IMS bring-up; the module
 never did that again.
+
+## What changed in v1.2-a17 (Android 17 branch)
+
+Android 17 splits privileged apps in `plat_seapp_contexts` by target SDK:
+`targetSdk >= 37` keeps `priv_app`, while `targetSdk < 37` enters
+`priv_app_36`. The bundled `com.spreadtrum.ims` APK is targetSdk 34, so on A17
+it runs as `priv_app_36`; the v1.1 `priv_app` grants did not apply.
+
+### 1. SELinux rules use `priv_app_36`
+
+Every allow rule in the `android17` `sepolicy.rule` (including the reverse
+`rild`/`hal_telephony_default` rules, service lookups, property socket, and
+property `set` rules) uses `priv_app_36`. The `android16` branch keeps the
+`priv_app` rules. The diagnostic template at the bottom now suggests
+`allow priv_app_36 <type>:property set`.
+
+### 2. Static TeleService IMS selection overlay
+
+`config_ims_mmtel_package` and `config_ims_rcs_package` are TeleService
+(`com.android.phone`) resources, not framework resources, so the strings in
+`treble-overlay-realme-rmx3834.apk` (target `android`) never applied. A17 also
+ships `langsdorff-overlay-telephony-ims.apk` (non-static, priority 80, points
+at an absent package) and non-static `sprdims_telephony` (priority 79, enabled
+late by `service.sh`).
+
+The new `treble-overlay-telephony-realme-rmx3834.apk`
+(`me.phh.treble.overlay.realme.rmx3834.telephony`) is a static RRO with
+priority 250 targeting `com.android.phone`. It sets only
+`config_ims_mmtel_package` to `com.spreadtrum.ims`; it does not set
+`config_ims_rcs_package` because the bundled APK does not advertise RCS. Since
+the overlay is static, it is active from boot and outranks both A17 overlays.
+`post-fs-data.sh` already copies all `system/product/overlay/*` files into the
+tmpfs overlay.
+
+### 3. Early IMS gating properties
+
+`post-fs-data.sh` now sets the gating properties before PackageManager scans
+the app, so the first bind does not race `service.sh` (which waits for
+`sys.boot_completed` and SIM state):
+
+```
+setprop persist.vendor.sys.volte.enable true
+setprop persist.vendor.sys.single.imsstack true
+setprop persist.dbg.wfc_avail_ovr 1
+```
+
+### 4. Module metadata
+
+`module.prop` is `v1.2-a17` / `versionCode=3`, and the rebuilt
+`realme_note_50_gsi_fix_module.zip` includes the new overlay and updated
+scripts/rules. The device tree is unchanged.
 
 ## What changed in v1.1
 
@@ -69,16 +120,19 @@ had no effect before.
 
 ### 3. SELinux property `set` rules
 
-`sepolicy.rule` now adds the property-type permissions the IMS app needs at
-call setup:
+`sepolicy.rule` adds the property-type permissions the IMS app needs at
+call setup. On `android17` they use `priv_app_36`; on `android16` they use
+`priv_app`:
 
 ```
-allow priv_app vendor_default_prop:property set
-allow priv_app radio_prop:property set
-allow priv_app system_prop:property set
+# android17 branch (A17: targetSdk < 37 -> priv_app_36)
+allow priv_app_36 vendor_default_prop:property set
+allow priv_app_36 radio_prop:property set
+allow priv_app_36 system_prop:property set
 ```
 
-The existing `property_socket` write + `init` connectto rules are kept.
+The existing `property_socket` write + `init` connectto rules are kept (with
+`priv_app_36` on `android17`).
 
 ### 4. `ims_bridged.rc` note
 
@@ -161,9 +215,12 @@ adb shell su -c "sleep 35; tail -n 20 /data/local/tmp/imsfix.log"
 The module ships an Android 14 `ims.apk` (`versionCode 34`) with **no**
 `sharedUserId`. The stock Android 15 APK extracted from the device has
 `sharedUserId="android.uid.phone"`. On a GSI the module's app therefore runs as
-`priv_app`, and some telephony framework checks compare the caller UID with the
-phone UID. Those checks cannot be fixed with `privapp-permissions`; they need
-the app to run as `android.uid.phone`.
+`priv_app` on Android 16 and `priv_app_36` on Android 17 (`targetSdk 34 < 37`),
+and some telephony framework checks compare the caller UID with the phone UID.
+Those checks cannot be fixed with `privapp-permissions`; they need the app to
+run as `android.uid.phone`. On `android17`, the static TeleService overlay makes
+package selection deterministic from boot, but does not change the UID
+identity.
 
 The clean fix is a device-tree / device-specific GSI build:
 
@@ -193,7 +250,8 @@ adb shell su -c "logcat -b all -d | grep -iE 'avc: denied|com.spreadtrum.ims|FAT
 ```
 
 An `avc: denied { set } for property=...` line names the missing type in
-`tcontext=u:object_r:<type>:s0`; add `allow priv_app <type>:property set` to
-`sepolicy.rule`. A `FATAL EXCEPTION` in `com.spreadtrum.ims` is the app crash
+`tcontext=u:object_r:<type>:s0`; add `allow priv_app_36 <type>:property set` to
+`sepolicy.rule` on `android17` (or `allow priv_app <type>:property set` on
+`android16`). A `FATAL EXCEPTION` in `com.spreadtrum.ims` is the app crash
 that the watchdog is recovering from; the stack trace names the missing
 permission or API.

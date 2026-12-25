@@ -1,28 +1,34 @@
-# com.spreadtrum.ims runs as priv_app on a GSI (no android.uid.phone sharedUserId).
+# Android 17 splits privileged apps into two SELinux domains by target SDK
+# (system/etc/selinux/plat_seapp_contexts):
+#   targetSdk >= 37 -> priv_app
+#   targetSdk <  37 -> priv_app_36
+# The bundled com.spreadtrum.ims APK is an Android 14 build (targetSdk 34),
+# so on A17 it runs as priv_app_36, not priv_app. Every rule below therefore
+# grants priv_app_36 (both as source and as the target of reverse rules).
 # It talks to the vendor RIL (rild) and Unisoc radio HALs; allow that.
-allow priv_app rild binder { call transfer }
-allow rild priv_app binder { call transfer }
+allow priv_app_36 rild binder { call transfer }
+allow rild priv_app_36 binder { call transfer }
 
 # Unisoc IMS radio HAL (HIDL + AIDL slots) and SRMI manager lookups
-allow priv_app hal_extRadio_hwservice hwservice_manager find
-allow priv_app ext_radio_service service_manager find
-allow priv_app default_android_service service_manager find
+allow priv_app_36 hal_extRadio_hwservice hwservice_manager find
+allow priv_app_36 ext_radio_service service_manager find
+allow priv_app_36 default_android_service service_manager find
 
 # binder calls into the HAL processes that implement them
-allow priv_app hal_telephony_default binder { call transfer }
-allow hal_telephony_default priv_app binder { call transfer }
+allow priv_app_36 hal_telephony_default binder { call transfer }
+allow hal_telephony_default priv_app_36 binder { call transfer }
 
 # Allow IMS priv-app to set system properties without denial spin-loops.
 # `property_socket` write + `init` connectto let the client reach the property
 # service; the `set` rules below are what the service checks for the actual
 # property types the IMS app writes at call setup. Without them the app can
 # connect to the socket but still gets `avc: denied { set } for property=...`.
-allow priv_app property_socket sock_file write
-allow priv_app init unix_stream_socket connectto
-allow priv_app vendor_default_prop:property set
-allow priv_app radio_prop:property set
-allow priv_app system_prop:property set
+allow priv_app_36 property_socket sock_file write
+allow priv_app_36 init unix_stream_socket connectto
+allow priv_app_36 vendor_default_prop:property set
+allow priv_app_36 radio_prop:property set
+allow priv_app_36 system_prop:property set
 
 # If logcat still shows `avc: denied { set } for property=...`, copy the
 # `tcontext=u:object_r:<type>:s0` from the denial and add:
-#   allow priv_app <type>:property set;
+#   allow priv_app_36 <type>:property set;

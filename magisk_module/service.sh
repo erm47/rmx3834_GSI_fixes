@@ -135,7 +135,9 @@ setprop persist.sys.phh.ims.unisoc true
 
 settings put global hidden_api_policy 1
 
-# Enable custom device and carrier overlays
+# Enable custom device and carrier overlays.
+# The TeleService IMS overlay (me.phh.treble.overlay.realme.rmx3834.telephony)
+# is static (priority 250), so it auto-enables at boot; no enable call needed.
 cmd overlay enable me.phh.treble.overlay.realme.rmx3834 >> "$LOG" 2>&1
 cmd overlay enable me.phh.treble.overlay.carrierconfig >> "$LOG" 2>&1
 cmd overlay enable me.phh.treble.overlay.sprdims_telephony >> "$LOG" 2>&1

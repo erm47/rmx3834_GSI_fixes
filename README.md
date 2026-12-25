@@ -1,6 +1,8 @@
 # Realme Note 50 (RMX3834) GSI Fixes
 
-Fixes common bugs when running Generic System Images (GSI / Phh Treble / LineageOS / PixelExperience / Android 14/15/16) on the **Realme Note 50** (Unisoc Tiger T612 / `UMS9230`, Device: `RMX3834` / `RE5C9F`).
+Fixes common bugs when running Generic System Images (GSI / Phh Treble / LineageOS / PixelExperience / Android 14/15/16/17) on the **Realme Note 50** (Unisoc Tiger T612 / `UMS9230`, Device: `RMX3834` / `RE5C9F`).
+
+> **Branches:** `main` / `android16` carry the Android 16 build (`v1.1`, OverlayFS/property/IMS stack fixes). `android17` carries the Android 17 fixes (`v1.2-a17`): SELinux `priv_app_36` domain rules, a static TeleService IMS selection RRO, and early IMS gating properties. Install the module zip from the branch matching your GSI.
 
 ---
 
@@ -12,6 +14,7 @@ Fixes common bugs when running Generic System Images (GSI / Phh Treble / Lineage
   - Fixes calls getting stuck on a bugged "connecting" state when the other party hangs up.
   - Restores VoLTE / VoWiFi toggles in Settings and status bar indicators.
   - **Runtime recovery watchdog**: restarts `ims_bridged` and `com.spreadtrum.ims` if they die or lose IMS registration, so calls recover without a reboot. See [`docs/ims-runtime-watchdog.md`](docs/ims-runtime-watchdog.md).
+  - **Android 17 (`android17` branch)**: grants the bundled IMS app access from the A17 `priv_app_36` SELinux domain (privileged apps with `targetSdk < 37`), sets a static priority-250 TeleService RRO selecting `com.spreadtrum.ims` for MMTEL, and applies IMS gating properties early in `post-fs-data.sh`.
 - **☀️ Brightness & Backlight**:
   - Fixes the brightness slider dead zone (where brightness wouldn't dim below 50–60%). Gives smooth, linear 0%–100% control across the entire physical 12-bit backlight range (`1..4095`).
   - Fixes Auto-Brightness (adaptive brightness) failing or crushing down to pitch black indoors.
@@ -31,6 +34,7 @@ We dumped the stock Realme Note 50 Android 15 firmware (`super` partition) and a
 **The Solution:**
 - `treble-overlay-carrierconfig.apk`: Overlays carrier configs to force VoLTE/VoWiFi availability.
 - `treble-overlay-realme-rmx3834.apk`: Standardizes backlight arrays, light sensor, and 90Hz display profiles for AOSP.
+- `treble-overlay-telephony-realme-rmx3834.apk` (`android17`): Static RRO targeting `com.android.phone` (TeleService, priority 250) that sets only `config_ims_mmtel_package=com.spreadtrum.ims`. It outranks A17's `langsdorff` (80) and `sprdims_telephony` (79) overlays; RCS is intentionally not set because the bundled IMS APK does not advertise RCS.
 - **KernelSU / Magisk Module**: Injects early linear brightness properties at boot (`post-fs-data.sh`), cleanly mounts overlays plus `apns-conf.xml` via tmpfs, and runs a runtime IMS watchdog (`service.sh`) that keeps the Unisoc IMS app and bridge alive.
 
 ---
@@ -39,9 +43,9 @@ We dumped the stock Realme Note 50 Android 15 firmware (`super` partition) and a
 
 - **Root Required**: Requires KernelSU, Magisk, or APatch to mount the IMS bridge and bypass kernel f2fs overlay restrictions.
 - **Carrier Provisioning**: VoWiFi availability still depends on whether your mobile carrier allows Wi-Fi Calling on your specific SIM / APN profile.
-- **SELinux**: If running Enforcing mode on a custom GKI kernel, make sure your kernel allows `sepolicy.rule` loading (already bundled in the module).
-- **IMS app identity**: the bundled `com.spreadtrum.ims` is an Android 14 build without `sharedUserId`, so it runs as `priv_app` instead of `android.uid.phone`. The watchdog recovers crashes, but the clean fix is a device-tree build that signs the IMS APK with the platform key. See [`docs/ims-runtime-watchdog.md`](docs/ims-runtime-watchdog.md).
-- **Android 16 GSIs**: the bundled IMS APK targets Android 14. A matching vendor APK is needed for Android 16; the watchdog still recovers the runtime, but it cannot add missing APIs.
+- **SELinux**: If running Enforcing mode on a custom GKI kernel, make sure your kernel allows `sepolicy.rule` loading (already bundled in the module). On Android 17 privileged apps with `targetSdk < 37` run in the `priv_app_36` domain (the bundled IMS APK is targetSdk 34); the `android17` `sepolicy.rule` grants `priv_app_36` for both source and reverse/target rules instead of `priv_app`.
+- **IMS app identity**: the bundled `com.spreadtrum.ims` is an Android 14 build without `sharedUserId`, so it runs as `priv_app` on A16 and as `priv_app_36` on A17, not `android.uid.phone`. The watchdog recovers crashes, but the clean fix is a device-tree build that signs the IMS APK with the platform key. See [`docs/ims-runtime-watchdog.md`](docs/ims-runtime-watchdog.md).
+- **Android 16/17 GSIs**: the bundled IMS APK targets Android 14. A matching vendor APK is needed for newer Android versions; the watchdog still recovers the runtime, but it cannot add missing APIs. The `android17` branch additionally addresses the A17 SELinux domain split and TeleService IMS selection.
 
 ---
 
@@ -67,6 +71,14 @@ adb shell su -c "dumpsys carrier_config | grep -E 'carrier_volte|carrier_wfc'"
 adb shell su -c "dumpsys overlay | grep -E 'realme\.rmx3834|carrierconfig'"
 # Output:
 # mState: STATE_ENABLED for both overlays
+
+# Android 17: TeleService MMTEL selection and IMS SELinux domain
+adb shell su -c "cmd overlay list | grep rmx3834.telephony"
+# Output: [x] me.phh.treble.overlay.realme.rmx3834.telephony (static)
+adb shell su -c "cmd overlay lookup com.android.phone android:string/config_ims_mmtel_package"
+# Output: com.spreadtrum.ims
+adb shell su -c "ps -AZ | grep com.spreadtrum.ims"
+# Output: u:r:priv_app_36:s0 ... com.spreadtrum.ims (Android 17; priv_app on A16)
 
 adb shell su -c "dumpsys display | grep mBrightnessReason"
 # Output:
