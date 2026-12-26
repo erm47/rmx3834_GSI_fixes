@@ -2,7 +2,7 @@
 
 GSI / Phh Treble hardware fixes for the **Realme Note 50** (RMX3834, Unisoc Tiger T612 / UMS9230), packaged as a KernelSU, Magisk, or APatch module.
 
-> **Project status:** `main` carries module **v1.1**. Android 17 support (**v1.2-a17**) is in development and has not been published to `main` yet.
+> **Project status:** `main` carries module **v1.1**. Android 17 support (**v1.2-a17**) is in development on the `android17` branch and is available as a [GitHub pre-release](https://github.com/erm47/rmx3834_GSI_fixes/releases/tag/v1.2-a17); it has not been merged into `main` yet.
 
 ## Feature status
 
@@ -36,7 +36,7 @@ Status is based on the latest Android 17 GSI `v1.2-a17` live test plus user test
 
 | Platform | Branch / module | Status |
 | --- | --- | --- |
-| **Android 17 GSI** | `v1.2-a17` (in development) | Tested live on RMX3834 arm64 with KernelSU. Not published to `main` yet. |
+| **Android 17 GSI** | `android17` — `v1.2-a17` (pre-release) | Tested live on RMX3834 arm64 with KernelSU. Available as a [pre-release](https://github.com/erm47/rmx3834_GSI_fixes/releases/tag/v1.2-a17); not merged into `main` yet. |
 | **Android 16 GSI** | `main` / `android16` — `v1.1` | Published module. Not re-verified in the latest tests. |
 | **Android 14/15 GSIs** | — | Listed as historical targets in earlier revisions; not validated with the current build. |
 | **Other devices** | — | Not supported. The payload and overlays are specific to RMX3834. |
@@ -44,6 +44,15 @@ Status is based on the latest Android 17 GSI `v1.2-a17` live test plus user test
 Root (KernelSU, Magisk, or APatch) is required. SELinux rules are applied by the root manager, so the kernel must support loading module policy rules.
 
 ---
+
+## Tested GSIs
+
+Testing was done with crDroid GSI builds from [Doze-off/crdroid_gsi_treble](https://github.com/Doze-off/crdroid_gsi_treble/releases):
+
+| Android version | GSI release | Link |
+| --- | --- | --- |
+| Android 17 | crDroid 13.1 (A17 QPR0), 2026-12-02 | [Release](https://github.com/Doze-off/crdroid_gsi_treble/releases/tag/2026-12-02) |
+| Android 16 | crDroid 12.12 (A16 QPR2), 2026-09-22 | [Release](https://github.com/Doze-off/crdroid_gsi_treble/releases/tag/2026-09-22) |
 
 ## How to build the module
 
