@@ -4,6 +4,15 @@ Fixes common bugs when running Generic System Images (GSI / Phh Treble / Lineage
 
 > **Branches:** `main` / `android16` carry the Android 16 build (`v1.1`, OverlayFS/property/IMS stack fixes). `android17` carries the Android 17 fixes (`v1.2-a17`): SELinux `priv_app_36` domain rules, a static TeleService IMS selection RRO, and early IMS gating properties. Install the module zip from the branch matching your GSI.
 
+## Tested GSIs
+
+Testing was done with crDroid GSI builds from [Doze-off/crdroid_gsi_treble](https://github.com/Doze-off/crdroid_gsi_treble/releases):
+
+| Android version | GSI release | Link |
+| --- | --- | --- |
+| Android 17 | crDroid 13.1 (A17 QPR0), 2026-12-02 | [Release](https://github.com/Doze-off/crdroid_gsi_treble/releases/tag/2026-12-02) |
+| Android 16 | crDroid 12.12 (A16 QPR2), 2026-09-22 | [Release](https://github.com/Doze-off/crdroid_gsi_treble/releases/tag/2026-09-22) |
+
 ---
 
 ## ⚡ What Does This Fix?

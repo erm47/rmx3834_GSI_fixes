@@ -2,5 +2,5 @@ id=realme_note_50_gsi_fixes
 name=Realme Note 50 (RMX3834) GSI Hardware Fixes
 version=v1.2-a17
 versionCode=3
-author=Antigravity
+author=erm47
 description=Android 17 GSI fixes: SELinux priv_app_36 IMS domain, static TeleService MMTEL IMS selection (com.spreadtrum.ims), early IMS gating props, brightness 1-4095 curve, VoLTE & VoWiFi (Unisoc CarrierConfig), runtime IMS recovery watchdog, 90Hz refresh rate, and multi-camera.
