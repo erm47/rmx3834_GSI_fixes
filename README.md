@@ -1,53 +1,129 @@
 # Realme Note 50 (RMX3834) GSI Fixes
 
-KernelSU / Magisk / APatch module for running GSI ROMs on the **Realme Note 50 (RMX3834, Unisoc Tiger T612)**.
+GSI / Phh Treble hardware fixes for the **Realme Note 50** (RMX3834, Unisoc Tiger T612 / UMS9230), packaged as a KernelSU, Magisk, or APatch module.
 
-## How to build the module
+> **Project status:** `main` carries module **v1.1**. Android 17 support (**v1.2-a17**) is in progress on a separate `android17` branch and is not merged into `main` yet.
 
-The flashable zip is the contents of `magisk_module/` zipped at its root (not inside a subfolder):
+## What this module fixes
 
-```bash
-cd magisk_module
-zip -r -9 ../realme_note_50_gsi_fix_module.zip .
-```
-
-Install the resulting `realme_note_50_gsi_fix_module.zip` from KernelSU / Magisk / APatch and reboot. Rebuild the zip after changing files in `magisk_module/`; a committed zip may be older than the source tree.
-
-Overlays and the IMS app are prebuilt and shipped under `magisk_module/system/`. `zipalign.py` is included if you rebuild APKs.
+- **VoLTE / VoWiFi:** mounts the Unisoc IMS stack (`com.spreadtrum.ims` + `ims_bridged`), IMS permissions and carrier APNs, and enables VoLTE/VoWiFi in CarrierConfig.
+- **Brightness & adaptive brightness:** linear backlight curve over the 12-bit `1..4095` range, with the SystemUI gamma conversion disabled.
+- **Display:** restores the 90 Hz refresh-rate profile.
+- **Camera:** enables multi-camera properties/lenses.
+- **Runtime IMS watchdog:** restarts `ims_bridged` / the IMS process if they die (see known limitations below and [`docs/ims-runtime-watchdog.md`](docs/ims-runtime-watchdog.md)).
+- **Android 17 work (v1.2-a17):** `priv_app_36` SELinux rules, a static TeleService RRO selecting `com.spreadtrum.ims` for MMTEL, and early IMS gating properties in `post-fs-data.sh`.
 
 ## Supported Android versions
 
-- **Android 17 GSI** — current work in progress (`android17` branch, module `v1.2-a17`), tested on RMX3834 arm64 with KernelSU.
-- **Android 16 GSI** — older `main` / `android16` line (module `v1.1`), not re-verified in the latest tests.
-- **Android 14/15 and other devices** — not supported by this repository.
+| Platform | Branch / module | Status |
+| --- | --- | --- |
+| **Android 17 GSI** | `android17` branch — `v1.2-a17` | Work in progress; tested live on RMX3834 arm64 with KernelSU. Not published to `main` yet. |
+| **Android 16 GSI** | `main` / `android16` — `v1.1` | Published module. Not re-verified in the latest tests. |
+| **Android 14/15 GSIs** | — | Listed as historical targets in earlier revisions; not validated with the current build. |
+| **Other devices** | — | Not supported. The payload and overlays are specific to RMX3834. |
+
+Root (KernelSU, Magisk, or APatch) is required. SELinux rules are applied by the root manager, so the kernel must support loading module policy rules.
+
+---
+
+## How to build the module
+
+The flashable zip is the contents of `magisk_module/` archived at its root (not inside a subdirectory):
+
+```bash
+rm -f realme_note_50_gsi_fix_module.zip
+(cd magisk_module && zip -r -9 ../realme_note_50_gsi_fix_module.zip .)
+```
+
+Requirements:
+- Linux/macOS shell with `zip`.
+- Optional, only if rebuilding overlays: `apktool` / `aapt2`. Prebuilt APKs are already included under `magisk_module/system/`; `zipalign.py` is available for aligning rebuilt APKs.
+
+The resulting zip must contain `module.prop`, `META-INF/`, the scripts, and `system/` at the top level. Install it from KernelSU / Magisk / APatch under **Modules → Install from storage**, then reboot.
+
+> Rebuild the zip after editing anything in `magisk_module/`. The zip committed to the repository can lag behind the source tree.
+
+### Repository layout
+
+- `magisk_module/` — flashable module payload (scripts, properties, overlays, IMS APK, APNs).
+- `treble_overlay_source/` — framework overlay resources.
+- `treble_overlay_telephony_source/` — Android 17 TeleService overlay resources (on the `android17` branch).
+- `extracted_assets/` — reference files extracted from the stock Realme Note 50 firmware.
+- `docs/ims-runtime-watchdog.md` — watchdog design, behavior and limitations.
+
+---
 
 ## What currently works
 
-Verified live on RMX3834, Android 17 GSI, module `v1.2-a17` **enabled**:
+Verified live on RMX3834, **Android 17 GSI `v1.2-a17`**, module enabled (2026-12-26):
 
-- Module mounts its IMS stack (`/system/system_ext/priv-app/ims/ims.apk`, `ims_bridged` and libraries), product overlays and `apns-conf.xml`.
-- `ims_bridged` and `com.spreadtrum.ims` run; the IMS app runs in SELinux domain `priv_app_36`.
-- **Vodafone SIM (SIM1 / phone 0)** registers IMS over LTE: `mImsMmTelRegistrationState = 2`, with `onImsMmTelConnected imsTransportType=WWAN`.
+- The module mounts its IMS stack (`/system/system_ext/priv-app/ims/ims.apk`, `ims_bridged`, libraries and permission XMLs), its three product overlays, and `apns-conf.xml`.
+- `ims_bridged` and `com.spreadtrum.ims` are running; the IMS app runs in SELinux domain `priv_app_36`.
+- **Vodafone (SIM1 / phone 0)** registers IMS over LTE: `mImsMmTelRegistrationState = 2`, with `handleImsRegistered: onImsMmTelConnected imsTransportType=WWAN`.
 - A VoLTE call test on Vodafone worked without issues (user-reported, 2026-12-25).
 - Active CarrierConfig reports `carrier_volte_available_bool = true` and `carrier_wfc_ims_available_bool = true`.
 - MMTEL package resolves to `com.spreadtrum.ims`:
   `cmd overlay lookup com.android.phone com.android.phone:string/config_ims_mmtel_package`
-- **WE SIM (SIM2 / phone 1)** stays off IMS: `mImsMmTelRegistrationState = 0` (old compatibility stack).
+- **WE (SIM2 / phone 1)** stays off IMS: `mImsMmTelRegistrationState = 0` (old compatibility stack).
+
+The v1.1 `main` build contains the same display, brightness, 90 Hz, camera and IMS fixes for Android 16, but that build was not re-tested during the latest verification run.
+
+---
 
 ## What currently breaks
 
-**When the module is disabled** (tested by disabling and rebooting):
+### Android 17 build `v1.2-a17` (module enabled)
 
-- `com.spreadtrum.ims` and `ims_bridged` are absent and not running; IMS registration is `0` on both phones, so VoLTE is unavailable.
-- Module overlays (`carrierconfig`, `realme.rmx3834`, `realme.rmx3834.telephony`) disappear and `apns-conf.xml` reverts to stock.
-- Cached carrier config in `/data/user_de/0/com.android.phone/files/` still reports VoLTE/WiFi Calling as available and lists `mccmnc = [60203]` for both SIMs (actual SIMs are 60202 Vodafone and 60204 WE). The cache is stale and needs investigation.
-- `persist.*` properties set by the module survive disabling, so disabling is not a clean revert.
+- **Watchdog registration detection is broken on Android 17.** `dumpsys telephony.registry` no longer exposes `mImsRegistered`, so `service.sh` logs `post-sim: registry state unknown; legacy restart` and cannot detect a later registration drop.
+- **Overlay enable errors.** `cmd overlay enable` is called on immutable static overlays, logging `SecurityException: commit failed` stack traces to `/data/local/tmp/imsfix.log`.
+- **SELinux property class mismatch.** `sepolicy.rule` still uses the old `:property set` syntax; Android 17 exposes class `property_service`. Corrected rules are pending validation and a rebuilt zip.
+- **Broadcast denial.** `ActivityManager: Permission Denial: not allowed to send broadcast com.spreadtrum.ims.VOLTE_REGISTED` repeats on IMS registration; the cause is unresolved.
+- **Service binding errors.** Logcat shows `SecurityException: Not allowed to bind to service ... pkg=com.spreadtrum.ims` for QualifiedNetworksService, NetworkService and DataService on both phones.
+- **Carrier config cache mismatch.** Cached carrier config in `/data/user_de/0/com.android.phone/files/` reports `mccmnc = [60203]` for both SIMs, while the active SIMs are `60202` (Vodafone) and `60204` (WE). It also survives module disable and needs investigation.
+- **Not re-verified in the latest run:** brightness/adaptive brightness linearity, 90 Hz refresh activation, camera preview/capture, dialer launch/crash behavior, and WE SIM calling.
 
-**When the module is enabled** (current `v1.2-a17` build):
+### When the module is disabled
 
-- `service.sh` watchdog cannot read `mImsRegistered` from `dumpsys telephony.registry` on Android 17. It logs `post-sim: registry state unknown; legacy restart` and cannot detect a later registration drop.
-- `cmd overlay enable` on immutable static overlays throws `SecurityException: commit failed` and writes stack traces to `/data/local/tmp/imsfix.log`.
-- `sepolicy.rule` still uses the old `:property set` class. Android 17 exposes `property_service` instead; the corrected rules are pending validation and a rebuilt zip.
-- `ActivityManager: Permission Denial: not allowed to send broadcast com.spreadtrum.ims.VOLTE_REGISTED` repeats on IMS registration; the cause is unresolved.
-- Logcat shows `SecurityException: Not allowed to bind to service ... pkg=com.spreadtrum.ims` for QualifiedNetworksService, NetworkService and DataService on both phones.
-- Brightness/adaptive brightness, 90 Hz refresh, cameras, dialer behavior and WE SIM calling were **not re-verified** in the latest test.
+Tested by disabling the module and rebooting:
+
+- `com.spreadtrum.ims` and `ims_bridged` are not mounted or running.
+- IMS registration state is `0` on both phones and no `onImsMmTelConnected` event occurs; VoLTE is unavailable.
+- The three module overlays disappear and `apns-conf.xml` reverts to the stock file.
+- `persist.*` properties set by the module survive disabling, so disabling is not a complete revert.
+
+### General limitations
+
+- **Carrier provisioning:** VoWiFi availability still depends on the carrier enabling Wi-Fi Calling for the SIM/APN profile.
+- **IMS app identity:** the bundled `com.spreadtrum.ims` is an Android 14 build without `sharedUserId`; it runs as `priv_app_36` on Android 17 instead of `android.uid.phone`, so some framework UID checks fail. The clean long-term fix is a platform-signed IMS APK in the device tree.
+- **GSI API level:** the bundled IMS APK targets Android 14; a matching vendor APK is needed for full support on newer Android releases.
+
+---
+
+## Verification commands
+
+```bash
+# IMS processes and their SELinux domain
+adb shell su -c "ps -AZ | grep -E 'com.spreadtrum.ims|ims_bridged'"
+
+# Per-phone IMS registration state (phone 0 then phone 1; 2 = registered)
+adb shell su -c "dumpsys activity service com.android.phone | grep mImsMmTelRegistrationState"
+
+# MMTEL package selection
+adb shell su -c "cmd overlay lookup com.android.phone com.android.phone:string/config_ims_mmtel_package"
+
+# CarrierConfig keys per phone
+adb shell su -c "dumpsys carrier_config | grep -E 'Phone Id|carrier_volte_available_bool|carrier_wfc_ims_available_bool'"
+
+# Module log (overlay/mount/watchdog messages)
+adb shell su -c "cat /data/local/tmp/imsfix.log"
+```
+
+> Note: `dumpsys telephony.registry | grep mImsRegistered` shown in older revisions returns nothing on Android 17.
+
+## Documentation
+
+- [`docs/ims-runtime-watchdog.md`](docs/ims-runtime-watchdog.md) — IMS runtime behavior, watchdog logic, log reference and limitations.
+
+## License
+
+This repository is licensed under the [BSD 3-Clause License](LICENSE). Proprietary stock firmware files and blobs remain the property of Realme / Unisoc and are provided strictly for device interoperability.
