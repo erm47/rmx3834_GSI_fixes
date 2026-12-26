@@ -56,14 +56,15 @@ The resulting zip must contain `module.prop`, `META-INF/`, the scripts, and `sys
 
 Verified live on RMX3834, **Android 17 GSI `v1.2-a17`**, module enabled (2026-12-26):
 
-- The module mounts its IMS stack (`/system/system_ext/priv-app/ims/ims.apk`, `ims_bridged`, libraries and permission XMLs), its three product overlays, and `apns-conf.xml`.
-- `ims_bridged` and `com.spreadtrum.ims` are running; the IMS app runs in SELinux domain `priv_app_36`.
-- **Vodafone (SIM1 / phone 0)** registers IMS over LTE: `mImsMmTelRegistrationState = 2`, with `handleImsRegistered: onImsMmTelConnected imsTransportType=WWAN`.
-- A VoLTE call test on Vodafone worked without issues (user-reported, 2026-12-25).
-- Active CarrierConfig reports `carrier_volte_available_bool = true` and `carrier_wfc_ims_available_bool = true`.
-- MMTEL package resolves to `com.spreadtrum.ims`:
-  `cmd overlay lookup com.android.phone com.android.phone:string/config_ims_mmtel_package`
-- **WE (SIM2 / phone 1)** stays off IMS: `mImsMmTelRegistrationState = 0` (old compatibility stack).
+| Check | Result | Evidence / detail |
+| --- | --- | --- |
+| Module mounting | Working | The module mounts its IMS stack (`/system/system_ext/priv-app/ims/ims.apk`, `ims_bridged`, libraries and permission XMLs), its three product overlays, and `apns-conf.xml`. |
+| IMS processes | Running | `ims_bridged` and `com.spreadtrum.ims` are running; the IMS app runs in SELinux domain `priv_app_36`. |
+| Vodafone IMS (SIM1 / phone 0) | Registered over LTE | `mImsMmTelRegistrationState = 2`, with `handleImsRegistered: onImsMmTelConnected imsTransportType=WWAN`. |
+| Vodafone VoLTE call | Working (user-reported) | A VoLTE call test on Vodafone worked without issues (2026-12-25). |
+| CarrierConfig | VoLTE and VoWiFi available | `carrier_volte_available_bool = true` and `carrier_wfc_ims_available_bool = true`. |
+| MMTEL package | `com.spreadtrum.ims` | `cmd overlay lookup com.android.phone com.android.phone:string/config_ims_mmtel_package` resolves to `com.spreadtrum.ims`. |
+| WE IMS (SIM2 / phone 1) | Off IMS (expected) | Stays on the old compatibility stack: `mImsMmTelRegistrationState = 0`. |
 
 The v1.1 `main` build contains the same display, brightness, 90 Hz, camera and IMS fixes for Android 16, but that build was not re-tested during the latest verification run.
 
