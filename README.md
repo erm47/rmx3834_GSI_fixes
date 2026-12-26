@@ -2,7 +2,7 @@
 
 GSI / Phh Treble hardware fixes for the **Realme Note 50** (RMX3834, Unisoc Tiger T612 / UMS9230), packaged as a KernelSU, Magisk, or APatch module.
 
-> **Project status:** `main` carries module **v1.1**. Android 17 support (**v1.2-a17**) is in progress on a separate `android17` branch and is not merged into `main` yet.
+> **Project status:** `main` carries module **v1.1**. Android 17 support (**v1.2-a17**) is in development and has not been published to `main` yet.
 
 ## What this module fixes
 
@@ -11,13 +11,13 @@ GSI / Phh Treble hardware fixes for the **Realme Note 50** (RMX3834, Unisoc Tige
 - **Display:** restores the 90 Hz refresh-rate profile.
 - **Camera:** enables multi-camera properties/lenses.
 - **Runtime IMS watchdog:** restarts `ims_bridged` / the IMS process if they die (see known limitations below and [`docs/ims-runtime-watchdog.md`](docs/ims-runtime-watchdog.md)).
-- **Android 17 work (v1.2-a17):** `priv_app_36` SELinux rules, a static TeleService RRO selecting `com.spreadtrum.ims` for MMTEL, and early IMS gating properties in `post-fs-data.sh`.
+- **Android 17 work (v1.2-a17, not on main yet):** `priv_app_36` SELinux rules, a static TeleService RRO selecting `com.spreadtrum.ims` for MMTEL, and early IMS gating properties in `post-fs-data.sh`.
 
 ## Supported Android versions
 
 | Platform | Branch / module | Status |
 | --- | --- | --- |
-| **Android 17 GSI** | `android17` branch — `v1.2-a17` | Work in progress; tested live on RMX3834 arm64 with KernelSU. Not published to `main` yet. |
+| **Android 17 GSI** | `v1.2-a17` (in development) | Tested live on RMX3834 arm64 with KernelSU. Not published to `main` yet. |
 | **Android 16 GSI** | `main` / `android16` — `v1.1` | Published module. Not re-verified in the latest tests. |
 | **Android 14/15 GSIs** | — | Listed as historical targets in earlier revisions; not validated with the current build. |
 | **Other devices** | — | Not supported. The payload and overlays are specific to RMX3834. |
@@ -47,7 +47,6 @@ The resulting zip must contain `module.prop`, `META-INF/`, the scripts, and `sys
 
 - `magisk_module/` — flashable module payload (scripts, properties, overlays, IMS APK, APNs).
 - `treble_overlay_source/` — framework overlay resources.
-- `treble_overlay_telephony_source/` — Android 17 TeleService overlay resources (on the `android17` branch).
 - `extracted_assets/` — reference files extracted from the stock Realme Note 50 firmware.
 - `docs/ims-runtime-watchdog.md` — watchdog design, behavior and limitations.
 
