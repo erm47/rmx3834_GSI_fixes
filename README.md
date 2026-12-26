@@ -4,6 +4,25 @@ GSI / Phh Treble hardware fixes for the **Realme Note 50** (RMX3834, Unisoc Tige
 
 > **Project status:** `main` carries module **v1.1**. Android 17 support (**v1.2-a17**) is in development and has not been published to `main` yet.
 
+## Feature status
+
+Status is based on the latest live test on **Android 17 GSI `v1.2-a17`**; Android 16 `v1.1` was not re-tested.
+
+| Feature | Status | Notes |
+| --- | --- | --- |
+| VoLTE (Vodafone / SIM1) | Works | Registers IMS over LTE; VoLTE call test passed (user-reported, 2026-12-25). |
+| VoWiFi / Wi-Fi Calling | Untested | CarrierConfig flags are enabled, but no live call test was done. |
+| WE SIM isolation | Works | Stay on the old compatibility stack and off IMS (`mImsMmTelRegistrationState = 0`). |
+| Brightness / adaptive brightness | Untested | Not re-verified on the current build. |
+| 90 Hz refresh rate | Untested | Not re-verified on the current build. |
+| Cameras | Untested | Not re-verified on the current build. |
+| Dialer | Untested | Launch and crash behavior not re-verified. |
+| IMS runtime watchdog | Broken | `dumpsys telephony.registry` no longer exposes `mImsRegistered` on Android 17. |
+| Clean overlay enable | Broken | `cmd overlay enable` logs `SecurityException: commit failed` for immutable overlays. |
+| SELinux property rules | Broken | Still uses the old `:property` class; Android 17 needs `property_service`. |
+| Carrier config | Partial | VoLTE/VoWiFi flags are available, but cached config reports `mccmnc = [60203]` for both SIMs. |
+| IMS broadcasts and service binds | Partial | VoLTE registers, but `VOLTE_REGISTED` broadcasts and some IMS service binds are denied. |
+
 ## What this module fixes
 
 - **VoLTE / VoWiFi:** mounts the Unisoc IMS stack (`com.spreadtrum.ims` + `ims_bridged`), IMS permissions and carrier APNs, and enables VoLTE/VoWiFi in CarrierConfig.
