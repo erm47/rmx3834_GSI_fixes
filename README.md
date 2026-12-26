@@ -12,7 +12,7 @@ Status is based on the latest live test on **Android 17 GSI `v1.2-a17`**; Androi
 | --- | --- | --- |
 | VoLTE (Vodafone / SIM1) | Works | Registers IMS over LTE; VoLTE call test passed (user-reported, 2026-12-25). |
 | VoWiFi / Wi-Fi Calling | Untested | CarrierConfig flags are enabled, but no live call test was done. |
-| WE SIM isolation | Works | Stay on the old compatibility stack and off IMS (`mImsMmTelRegistrationState = 0`). |
+| WE SIM isolation | Works | Stays on the old compatibility stack and off IMS (`mImsMmTelRegistrationState = 0`). |
 | Brightness / adaptive brightness | Untested | Not re-verified on the current build. |
 | 90 Hz refresh rate | Untested | Not re-verified on the current build. |
 | Cameras | Untested | Not re-verified on the current build. |
