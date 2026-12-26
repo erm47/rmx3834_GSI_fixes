@@ -6,29 +6,29 @@ GSI / Phh Treble hardware fixes for the **Realme Note 50** (RMX3834, Unisoc Tige
 
 ## Feature status
 
-Status is based on the latest live test on **Android 17 GSI `v1.2-a17`**; Android 16 `v1.1` was not re-tested.
+Status is based on the latest Android 17 GSI `v1.2-a17` live test plus user testing on Android 16 and 17 GSIs. **Requires module** shows whether the feature needs this module on that GSI version.
 
-| Feature | Status | Notes |
-| --- | --- | --- |
-| VoLTE (Vodafone / SIM1) | Works | Registers IMS over LTE; VoLTE call test passed (user-reported, 2026-12-25). |
-| VoWiFi / Wi-Fi Calling | Untested | CarrierConfig flags are enabled, but no live call test was done. |
-| WE SIM isolation | Works | Stays on the old compatibility stack and off IMS (`mImsMmTelRegistrationState = 0`). |
-| Brightness / adaptive brightness | Works | Brightness scaling and auto-brightness work; may receive small refinements later. |
-| 90 Hz refresh rate | Works | Software and settings report 90 Hz; also works without the module (not externally measured). |
-| Cameras | Works | Cameras work, but quality is below the stock ROM; lens focus and AI mode are missing. A better camera app may help. |
-| Dialer | Untested | Launch and crash behavior not re-verified. |
-| IMS runtime watchdog | Broken | `dumpsys telephony.registry` no longer exposes `mImsRegistered` on Android 17. |
-| Clean overlay enable | Broken | `cmd overlay enable` logs `SecurityException: commit failed` for immutable overlays. |
-| SELinux property rules | Broken | Still uses the old `:property` class; Android 17 needs `property_service`. |
-| Carrier config | Partial | VoLTE/VoWiFi flags are available, but cached config reports `mccmnc = [60203]` for both SIMs. |
-| IMS broadcasts and service binds | Partial | VoLTE registers, but `VOLTE_REGISTED` broadcasts and some IMS service binds are denied. |
+| Feature | Status | Requires module | Notes |
+| --- | --- | --- | --- |
+| VoLTE (SIM1, 4G-capable carrier) | Works | Yes | Registers IMS over LTE; VoLTE call test passed (user-reported, 2026-12-25). Disabling the module drops IMS registration to 0. |
+| VoWiFi / Wi-Fi Calling (SIM1, 4G-capable carrier) | Works on Android 16; untested on Android 17 | Yes | Worked on Android 16 GSI. Not yet tested on Android 17 GSI. |
+| SIM2 legacy compatibility | Works | No | SIM2 stays on the old compatibility stack: H+ only, with no VoLTE/VoWiFi provisioned by the carrier. Module changes apply to SIM1 only. |
+| Brightness / adaptive brightness | Works | Android 16: Yes; Android 17: No | On Android 17 GSI, brightness works as well as with the module even without it. On Android 16 GSI without the module, brightness scaling is awkward and auto-brightness usually doesn't work. May receive small refinements later. |
+| 90 Hz refresh rate | Works | No | Works on Android 16 and Android 17 GSIs with or without the module. Software and settings report 90 Hz; not externally measured. |
+| Cameras | Works | No | Work on Android 16 and Android 17 GSIs. Quality is below the stock ROM; lens focus and AI mode are missing. A better camera app than Lineage's Aperture may help. |
+| Dialer | Untested | Unknown | Launch and crash behavior not re-verified. |
+| IMS runtime watchdog | Broken | Module-only | `dumpsys telephony.registry` no longer exposes `mImsRegistered` on Android 17. |
+| Clean overlay enable | Broken | Module-only | `cmd overlay enable` logs `SecurityException: commit failed` for immutable overlays. |
+| SELinux property rules | Broken | Module-only | Still uses the old `:property` class; Android 17 needs `property_service`. |
+| Carrier config | Partial | Yes | VoLTE/VoWiFi flags are available, but cached carrier config has a mismatched MCC/MNC for both SIMs. |
+| IMS broadcasts and service binds | Partial | Yes | VoLTE registers, but `VOLTE_REGISTED` broadcasts and some IMS service binds are denied. |
 
 ## What this module fixes
 
-- **VoLTE / VoWiFi:** mounts the Unisoc IMS stack (`com.spreadtrum.ims` + `ims_bridged`), IMS permissions and carrier APNs, and enables VoLTE/VoWiFi in CarrierConfig.
-- **Brightness & adaptive brightness:** linear backlight curve over the 12-bit `1..4095` range, with the SystemUI gamma conversion disabled.
-- **Display:** restores the 90 Hz refresh-rate profile.
-- **Camera:** enables multi-camera properties/lenses.
+- **VoLTE / VoWiFi:** mounts the Unisoc IMS stack (`com.spreadtrum.ims` + `ims_bridged`), IMS permissions and carrier APNs, and enables VoLTE/VoWiFi in CarrierConfig. Required for VoLTE, and for VoWiFi on the tested Android 16 build.
+- **Brightness & adaptive brightness:** linear backlight curve over the 12-bit `1..4095` range, with the SystemUI gamma conversion disabled. Needed on Android 16 GSIs for proper scaling and auto-brightness; Android 17 GSIs already scale brightness well without it.
+- **90 Hz display:** tunes the refresh-rate profile. 90 Hz also works on Android 16/17 GSIs without the module.
+- **Camera:** enables multi-camera properties/lenses. Base cameras also work without the module, though quality remains below the stock ROM.
 - **Runtime IMS watchdog:** restarts `ims_bridged` / the IMS process if they die (see known limitations below and [`docs/ims-runtime-watchdog.md`](docs/ims-runtime-watchdog.md)).
 - **Android 17 work (v1.2-a17, not on main yet):** `priv_app_36` SELinux rules, a static TeleService RRO selecting `com.spreadtrum.ims` for MMTEL, and early IMS gating properties in `post-fs-data.sh`.
 
@@ -73,20 +73,21 @@ The resulting zip must contain `module.prop`, `META-INF/`, the scripts, and `sys
 
 ## What currently works
 
-Verified live on RMX3834, **Android 17 GSI `v1.2-a17`**, module enabled (2026-12-26):
+Verified live on RMX3834, **Android 17 GSI `v1.2-a17`**, module enabled (2026-12-26), plus user testing on Android 16 and 17 GSIs:
 
 | Check | Result | Evidence / detail |
 | --- | --- | --- |
 | Module mounting | Working | The module mounts its IMS stack (`/system/system_ext/priv-app/ims/ims.apk`, `ims_bridged`, libraries and permission XMLs), its three product overlays, and `apns-conf.xml`. |
 | IMS processes | Running | `ims_bridged` and `com.spreadtrum.ims` are running; the IMS app runs in SELinux domain `priv_app_36`. |
-| Vodafone IMS (SIM1 / phone 0) | Registered over LTE | `mImsMmTelRegistrationState = 2`, with `handleImsRegistered: onImsMmTelConnected imsTransportType=WWAN`. |
-| Vodafone VoLTE call | Working (user-reported) | A VoLTE call test on Vodafone worked without issues (2026-12-25). |
+| SIM1 IMS (4G-capable carrier / phone 0) | Registered over LTE | `mImsMmTelRegistrationState = 2`, with `handleImsRegistered: onImsMmTelConnected imsTransportType=WWAN`. |
+| SIM1 VoLTE call | Working (user-reported) | A VoLTE call test on SIM1 worked without issues (2026-12-25). |
+| SIM1 VoWiFi / Wi-Fi Calling | Works on Android 16; untested on Android 17 (user-reported) | Worked on Android 16 GSI; not yet tested on Android 17 GSI. |
 | CarrierConfig | VoLTE and VoWiFi available | `carrier_volte_available_bool = true` and `carrier_wfc_ims_available_bool = true`. |
 | MMTEL package | `com.spreadtrum.ims` | `cmd overlay lookup com.android.phone com.android.phone:string/config_ims_mmtel_package` resolves to `com.spreadtrum.ims`. |
-| WE IMS (SIM2 / phone 1) | Off IMS (expected) | Stays on the old compatibility stack: `mImsMmTelRegistrationState = 0`. |
-| Brightness / adaptive brightness | Working (user-reported) | Brightness scaling and auto-brightness work; minor refinements may follow. |
-| 90 Hz refresh rate | Working (user-reported) | Software/settings report 90 Hz; also works without the module, not externally measured. |
-| Cameras | Working, quality reduced (user-reported) | Cameras work, but quality is below stock; lens focus and AI mode are missing. A better camera app than Lineage Aperture may help. |
+| SIM2 IMS (legacy carrier / phone 1) | Off IMS (expected) | Stays on the old compatibility stack: `mImsMmTelRegistrationState = 0` (H+ only, no VoLTE/VoWiFi provisioned by the carrier). |
+| Brightness / adaptive brightness | Working (user-reported) | Works on Android 17 GSI with or without the module; on Android 16 GSI without the module, scaling is awkward and auto-brightness usually doesn't work. Minor refinements may follow. |
+| 90 Hz refresh rate | Working (user-reported) | Works on Android 16/17 GSIs with or without the module; software/settings report 90 Hz, not externally measured. |
+| Cameras | Working, quality reduced (user-reported) | Cameras work on Android 16/17; quality is below stock, with lens focus and AI mode missing. A better camera app than Lineage Aperture may help. |
 
 The v1.1 `main` build contains the same display, brightness, 90 Hz, camera and IMS fixes for Android 16, but that build was not re-tested during the latest verification run.
 
@@ -101,8 +102,8 @@ The v1.1 `main` build contains the same display, brightness, 90 Hz, camera and I
 - **SELinux property class mismatch.** `sepolicy.rule` still uses the old `:property set` syntax; Android 17 exposes class `property_service`. Corrected rules are pending validation and a rebuilt zip.
 - **Broadcast denial.** `ActivityManager: Permission Denial: not allowed to send broadcast com.spreadtrum.ims.VOLTE_REGISTED` repeats on IMS registration; the cause is unresolved.
 - **Service binding errors.** Logcat shows `SecurityException: Not allowed to bind to service ... pkg=com.spreadtrum.ims` for QualifiedNetworksService, NetworkService and DataService on both phones.
-- **Carrier config cache mismatch.** Cached carrier config in `/data/user_de/0/com.android.phone/files/` reports `mccmnc = [60203]` for both SIMs, while the active SIMs are `60202` (Vodafone) and `60204` (WE). It also survives module disable and needs investigation.
-- **Not re-verified in the latest run:** dialer launch/crash behavior and WE SIM calling.
+- **Carrier config cache mismatch.** Cached carrier config in `/data/user_de/0/com.android.phone/files/` has a mismatched MCC/MNC for both SIMs. It also survives module disable and needs investigation.
+- **Not re-verified in the latest run:** dialer launch/crash behavior and SIM2 calling.
 
 ### When the module is disabled
 
@@ -115,7 +116,7 @@ Tested by disabling the module and rebooting:
 
 ### General limitations
 
-- **Carrier provisioning:** VoWiFi availability still depends on the carrier enabling Wi-Fi Calling for the SIM/APN profile.
+- **Carrier provisioning:** VoWiFi and VoLTE availability depend on the carrier provisioning them for the SIM/APN profile. A SIM whose carrier does not provision VoLTE/VoWiFi stays on the legacy H+ stack.
 - **IMS app identity:** the bundled `com.spreadtrum.ims` is an Android 14 build without `sharedUserId`; it runs as `priv_app_36` on Android 17 instead of `android.uid.phone`, so some framework UID checks fail. The clean long-term fix is a platform-signed IMS APK in the device tree.
 - **GSI API level:** the bundled IMS APK targets Android 14; a matching vendor APK is needed for full support on newer Android releases.
 - **Camera quality:** cameras work but image quality is lower than the stock ROM; lens focus behavior and AI mode are missing. A better camera app than Lineage's Aperture may help.
