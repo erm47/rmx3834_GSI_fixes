@@ -13,9 +13,9 @@ Status is based on the latest live test on **Android 17 GSI `v1.2-a17`**; Androi
 | VoLTE (Vodafone / SIM1) | Works | Registers IMS over LTE; VoLTE call test passed (user-reported, 2026-12-25). |
 | VoWiFi / Wi-Fi Calling | Untested | CarrierConfig flags are enabled, but no live call test was done. |
 | WE SIM isolation | Works | Stays on the old compatibility stack and off IMS (`mImsMmTelRegistrationState = 0`). |
-| Brightness / adaptive brightness | Untested | Not re-verified on the current build. |
-| 90 Hz refresh rate | Untested | Not re-verified on the current build. |
-| Cameras | Untested | Not re-verified on the current build. |
+| Brightness / adaptive brightness | Works | Brightness scaling and auto-brightness work; may receive small refinements later. |
+| 90 Hz refresh rate | Works | Software and settings report 90 Hz; also works without the module (not externally measured). |
+| Cameras | Works | Cameras work, but quality is below the stock ROM; lens focus and AI mode are missing. A better camera app may help. |
 | Dialer | Untested | Launch and crash behavior not re-verified. |
 | IMS runtime watchdog | Broken | `dumpsys telephony.registry` no longer exposes `mImsRegistered` on Android 17. |
 | Clean overlay enable | Broken | `cmd overlay enable` logs `SecurityException: commit failed` for immutable overlays. |
@@ -84,6 +84,9 @@ Verified live on RMX3834, **Android 17 GSI `v1.2-a17`**, module enabled (2026-12
 | CarrierConfig | VoLTE and VoWiFi available | `carrier_volte_available_bool = true` and `carrier_wfc_ims_available_bool = true`. |
 | MMTEL package | `com.spreadtrum.ims` | `cmd overlay lookup com.android.phone com.android.phone:string/config_ims_mmtel_package` resolves to `com.spreadtrum.ims`. |
 | WE IMS (SIM2 / phone 1) | Off IMS (expected) | Stays on the old compatibility stack: `mImsMmTelRegistrationState = 0`. |
+| Brightness / adaptive brightness | Working (user-reported) | Brightness scaling and auto-brightness work; minor refinements may follow. |
+| 90 Hz refresh rate | Working (user-reported) | Software/settings report 90 Hz; also works without the module, not externally measured. |
+| Cameras | Working, quality reduced (user-reported) | Cameras work, but quality is below stock; lens focus and AI mode are missing. A better camera app than Lineage Aperture may help. |
 
 The v1.1 `main` build contains the same display, brightness, 90 Hz, camera and IMS fixes for Android 16, but that build was not re-tested during the latest verification run.
 
@@ -99,7 +102,7 @@ The v1.1 `main` build contains the same display, brightness, 90 Hz, camera and I
 - **Broadcast denial.** `ActivityManager: Permission Denial: not allowed to send broadcast com.spreadtrum.ims.VOLTE_REGISTED` repeats on IMS registration; the cause is unresolved.
 - **Service binding errors.** Logcat shows `SecurityException: Not allowed to bind to service ... pkg=com.spreadtrum.ims` for QualifiedNetworksService, NetworkService and DataService on both phones.
 - **Carrier config cache mismatch.** Cached carrier config in `/data/user_de/0/com.android.phone/files/` reports `mccmnc = [60203]` for both SIMs, while the active SIMs are `60202` (Vodafone) and `60204` (WE). It also survives module disable and needs investigation.
-- **Not re-verified in the latest run:** brightness/adaptive brightness linearity, 90 Hz refresh activation, camera preview/capture, dialer launch/crash behavior, and WE SIM calling.
+- **Not re-verified in the latest run:** dialer launch/crash behavior and WE SIM calling.
 
 ### When the module is disabled
 
@@ -115,6 +118,8 @@ Tested by disabling the module and rebooting:
 - **Carrier provisioning:** VoWiFi availability still depends on the carrier enabling Wi-Fi Calling for the SIM/APN profile.
 - **IMS app identity:** the bundled `com.spreadtrum.ims` is an Android 14 build without `sharedUserId`; it runs as `priv_app_36` on Android 17 instead of `android.uid.phone`, so some framework UID checks fail. The clean long-term fix is a platform-signed IMS APK in the device tree.
 - **GSI API level:** the bundled IMS APK targets Android 14; a matching vendor APK is needed for full support on newer Android releases.
+- **Camera quality:** cameras work but image quality is lower than the stock ROM; lens focus behavior and AI mode are missing. A better camera app than Lineage's Aperture may help.
+- **Refresh rate measurement:** 90 Hz is reported by software and settings and works with or without the module; no external tool was used to measure the physical panel.
 
 ---
 
