@@ -53,7 +53,7 @@ It never touches the IMS app while a call is ringing or active
 (`mCallState=1/2`).
 
 The airplane-mode reset is limited to the carriers the carrierconfig RRO
-targets (`gsm.sim.operator.numeric` containing `60201`-`60204`). On any other
+targets (`gsm.sim.operator.numeric` matching the target profiles). On any other
 carrier the watchdog still restarts a dead process, but it will not toggle the
 radio.
 
